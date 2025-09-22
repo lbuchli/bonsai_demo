@@ -1,40 +1,23 @@
 open! Core
-open Bonsai_web
+open! Bonsai_web
 open Bonsai.Let_syntax
+open Vdom
 
-(* An example of a small Bonsai component for creating counter
-   widgets ("+" and "-" buttons allow you to increment and decrement a
-   number). The state of each counter is housed in a shared [Map]. Adding
-   a new counter is as simple as adding a value to the map. *)
+type model = int
 
-let component graph =
-  let state, inject =
-    Bonsai.state_machine
-      ~default_model:Int.Map.empty
-      ~apply_action:(fun _ctx model -> function
-        | `New_counter -> Map.add_exn model ~key:(Map.length model) ~data:0
-        | `Incr_by (counter_id, diff) ->
-          Map.update model counter_id ~f:(function
-            | None -> diff
-            | Some x -> x + diff))
-      graph
-  in
-  let%arr state and inject in
+type action = | Increment | Decrement
+
+let update (_ : _ Bonsai.Apply_action_context.t) (model : model) = function
+  | Increment -> model + 1
+  | Decrement -> model - 1 ;;
+
+let view state inject = let%arr state and inject in
   let button text action =
-    Vdom.Node.button
-      ~attrs:[ Vdom.Attr.on_click (fun _ -> inject action) ]
-      [ Vdom.Node.text text ]
-  in
-  let add_button = button "add" `New_counter in
-  let for_each (i, c) =
-    Vdom.Node.div
-      [ button "-1" (`Incr_by (i, -1))
-      ; Vdom.Node.textf "%d" c
-      ; button "+1" (`Incr_by (i, 1))
-      ]
-  in
-  let counters = state |> Map.to_alist |> List.map ~f:for_each in
-  Vdom.Node.div (add_button :: counters)
-;;
+    Node.button ~attrs:[ Attr.on_click (fun _ -> inject action) ] [ Node.text text ]
+  in Node.div [ button "-1" Decrement; Node.textf "%d" state; button "+1" Increment ]
 
-let () = Bonsai_web.Start.start component
+let counter (graph : Bonsai.graph) =
+  let state, inject = Bonsai.state_machine graph ~default_model:0 ~apply_action:update
+  in view state inject ;;
+
+let () = Bonsai_web.Start.start counter
